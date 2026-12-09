@@ -276,41 +276,48 @@ const btn=document.getElementById('go'),statusEl=document.getElementById('status
 function chip(n,extra){const s=document.createElement('span');s.className='chip'+(extra?' extra':'');s.style.setProperty('--c',colorOf(n));s.textContent=n;return s}
 function showResult(picks){
   resultEl.hidden=false;resultEl.innerHTML='';
-  const h=document.createElement('h2');h.textContent='mymy Caffe 幸運"號"';resultEl.appendChild(h);
+  const h=document.createElement('h2');h.textContent='我的幸運號';resultEl.appendChild(h);
   const l1=document.createElement('div');l1.className='small';l1.textContent='攪出次序';resultEl.appendChild(l1);
   const r1=document.createElement('div');picks.forEach((n,i)=>r1.appendChild(chip(n,i===6)));resultEl.appendChild(r1);
   const l2=document.createElement('div');l2.className='small';l2.style.marginTop='8px';l2.textContent='攪出號碼由小到大 + 特別號碼';resultEl.appendChild(l2);
   const r2=document.createElement('div');picks.slice(0,6).sort((a,b)=>a-b).forEach(n=>r2.appendChild(chip(n,false)));r2.appendChild(chip(picks[6],true));resultEl.appendChild(r2);
 }
+
+
 btn.addEventListener('click',async()=>{
   if(busy)return;
   initAudio();if(actx&&actx.state==='suspended')actx.resume();
   busy=true;btn.disabled=true;resultEl.hidden=true;fly=[];placed=[];resetBalls();
   const avoid=document.getElementById('avoid').checked;
-  const pool=[];for(let n=1;n<=49;n++){if(!(avoid&&prev.has(n)))pool.push(n)}
+  const pool=[];
+
+for(let n=1;n<=49;n++){if(!(avoid&&prev.has(n)))pool.push(n)}
   
 const picks=WITH_REPLACEMENT?Array.from({length:7},()=>pool[randInt(pool.length)]):pick(pool,7);
-  for(let i=0;i<7;i++){
-    arrangeSorted();frozen=true;
-    statusEl.textContent='第 '+(i+1)+' 粒：'+balls.length+' 粒波重新順排…';
-    await sleep(SORT_MS);
+  
+for(let i=0;i<7;i++){
+    if(i===0){
+      arrangeSorted();frozen=true;
+      statusEl.textContent='49 粒波順序排好…';
+      await sleep(SORT_MS);
+    }
     frozen=false;air=true;startAir();
-    statusEl.textContent='氣流攪緊波…';
+    statusEl.textContent=i===0?'氣流攪緊波…':'氣流再次吹散…';
     await sleep(MIX_MS);
     const n=picks[i],idx=balls.findIndex(b=>b.n===n),b=balls.splice(idx,1)[0];
-    
-if(WITH_REPLACEMENT)
-
-balls.push({n,x:CX,y:CY-R+30,vx:0,vy:0,r:0,w:0});
-
-fly.push({n,x0:b.x,y0:b.y,tx:slotX(i),ty:SLOT_Y,t0:performance.now(),dur:1100,i,r0:b.r%(Math.PI*2)});
-    
-tone(320,0.18,'sine',0.2,0,500);
+    if(WITH_REPLACEMENT)balls.push({n,x:CX,y:CY-R+30,vx:0,vy:0,r:0,w:0});
+    fly.push({n,x0:b.x,y0:b.y,tx:slotX(i),ty:SLOT_Y,t0:performance.now(),dur:1100,i,r0:b.r%(Math.PI*2)});
+    tone(320,0.18,'sine',0.2,0,500);
     statusEl.textContent=i<6?('第 '+(i+1)+' 粒：'+n):('特別號碼：'+n);
-    await sleep(EJECT_MS);
     air=false;stopAir();
+    balls.forEach((x)=>{x.vx=0;x.vy=0;x.w=0});
+    frozen=true;
+    await sleep(EJECT_MS);
   }
+  frozen=false;
   await sleep(400);
+
+
   statusEl.textContent='攪珠完成！';showResult(picks);fanfare();busy=false;btn.disabled=false;
 });
 
