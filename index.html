@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mymy Caffe｜幸運攪珠機</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#fff8ee;font-family:system-ui,-apple-system,'Microsoft JhengHei',sans-serif;min-height:100vh;background:#0b2540}
+#bg{position:fixed;left:0;top:0;width:100%;height:100%;max-width:none;aspect-ratio:auto;margin:0;z-index:0;display:block}
+main{position:relative;z-index:1;max-width:480px;margin:auto;padding:22px 16px 40px;text-align:center}
+.brand{font-size:18px;letter-spacing:3px;color:#ffe9a8}
+h1{font-size:30px;margin:10px 0}
+p{line-height:1.7;color:#f3e6d0;font-size:14px;margin:6px 0}
+#cv{display:block;width:100%;max-width:380px;aspect-ratio:380/560;margin:10px auto}
+button{font:inherit;cursor:pointer}
+#go{font-size:20px;font-weight:700;padding:12px 38px;border:3px solid #fff3c4;border-radius:30px;background:linear-gradient(#f7d774,#b8860b);color:#3a1d14;box-shadow:0 6px 0 #5a4208}
+#go:disabled{opacity:.5;cursor:default}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #ffe58d;outline-offset:3px}
+#status{min-height:28px;margin-top:14px;color:#ffe9a8;font-weight:700;text-shadow:0 1px 4px #000a}
+.panel{background:rgba(8,24,44,.6);border:1px solid #ffffff40;border-radius:14px;padding:14px;margin-top:18px;text-align:left}
+.panel h2{font-size:15px;margin:0 0 8px;color:#ffe9a8}
+textarea{width:100%;min-height:62px;border-radius:10px;border:2px solid #ffd98a;background:#0d1f33;color:#fff8ee;padding:10px;font:inherit;font-size:16px}
+.small{font-size:13px;color:#e8dcc4}
+.msg{font-size:13px;margin-top:8px;line-height:1.7;color:#f3e6d0}
+.msg.err{color:#ff9d9d}
+.row{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;margin:3px;font-weight:700;color:#222;border:3px solid var(--c);background:#fff8ee}
+.chip.extra{box-shadow:0 0 0 3px #ffd98a}
+.link{background:none;border:none;color:#ffe9a8;text-decoration:underline;padding:0;font-size:13px}
+footer{margin-top:24px;font-size:12px;color:#e8dcc4;line-height:1.7}
+</style></head><body>
+<canvas id="bg"></canvas>
+<main>
+<div class="brand">mymy Caffe</div>
+<h1>幸運攪珠機</h1>
+<p></p>
+
+<canvas id="cv" aria-label="攪珠機"></canvas>
+<button id="go">攪珠</button>
+<div><button class="link" id="mute" type="button">🔊 聲效：開</button></div>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="result" class="panel" hidden></div>
+
+<div class="panel">
+<h2>輸入上期結果（7 個號碼）</h2>
+<textarea id="prev" placeholder="例如：15 23 25 28 39 40 29（最後一個係特別號碼）"></textarea>
+<div class="row"><button class="link" id="demo" type="button">填入示範：12月5日 26/128</button></div>
+<label class="row small"><input type="checkbox" id="avoid"> 幸運波避開上期號碼</label>
+<div id="analysis" class="msg"></div>
+<div class="pw">Powered by meTimeShare</div>
+
+</div>
+
+<footer>娛樂用途 | 不構成投注建議 | 每次攪珠互相獨立 | 過去結果不會影響下一次機會率</footer>
+</main>
+
+<script>
+function paintBackground(){
+  const c=document.getElementById('bg'),dp=Math.min(window.devicePixelRatio||1,2);
+  const w=innerWidth,h=innerHeight;c.width=Math.round(w*dp);c.height=Math.round(h*dp);
+  const g=c.getContext('2d');g.setTransform(dp,0,0,dp,0,0);
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const hz=h*0.36,s=Math.max(0.6,Math.min(w,h)/640);
+  const sky=g.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#9cc9ee');sky.addColorStop(1,'#f6dcd0');
+  g.fillStyle=sky;g.fillRect(0,0,w,hz);
+  g.fillStyle='#c9d9ea';g.beginPath();g.moveTo(0,hz);
+  for(let x=0;x<=w+40;x+=32*s)g.lineTo(x,hz-(30+rnd()*55)*s+Math.sin(x/(160*s))*20*s);
+  g.lineTo(w,hz);g.closePath();g.fill();
+  g.fillStyle='#8fa9c4';g.beginPath();g.moveTo(0,hz);
+  for(let x=0;x<=w+40;x+=24*s)g.lineTo(x,hz-(6+rnd()*35)*s);
+  g.lineTo(w,hz);g.closePath();g.fill();
+  const ice=g.createLinearGradient(0,hz-4,0,h);
+  ice.addColorStop(0,'#bfeef0');ice.addColorStop(0.5,'#46b6c6');ice.addColorStop(1,'#0d5f82');
+  g.fillStyle=ice;g.fillRect(0,hz-4,w,h-hz+4);
+  g.save();g.beginPath();g.rect(0,hz+3,w,h-hz-3);g.clip();
+  g.lineCap='round';g.lineJoin='round';
+  const n=Math.round(w*h/6000);
+  for(let k=0;k<n;k++){
+    let x=rnd()*w,y=hz+4+rnd()*(h-hz-4),a=rnd()*Math.PI*2;
+    const depth=(y-hz)/(h-hz),segs=6+Math.floor(rnd()*8);
+    g.beginPath();g.moveTo(x,y);
+    for(let q=0;q<segs;q++){
+      a+=(rnd()-0.5)*0.9;
+      const len=(20+rnd()*60)*s*(0.4+depth);
+      x+=Math.cos(a)*len;y+=Math.sin(a)*len*0.45;g.lineTo(x,y);
+    }
+    g.strokeStyle='rgba(255,255,255,'+(0.25+rnd()*0.45)+')';
+    g.lineWidth=(0.6+depth*2.2*rnd())*Math.max(1,s*0.8);g.stroke();
+  }
+  for(let k=0;k<n*1.5;k++){
+    const bx=rnd()*w,by=hz+10+rnd()*(h-hz-10),br=(1+rnd()*4*((by-hz)/(h-hz)))*s;
+    g.beginPath();g.arc(bx,by,br,0,Math.PI*2);g.strokeStyle='rgba(255,255,255,0.35)';g.lineWidth=0.8;g.stroke();
+  }
+  g.restore();
+  const haze=g.createLinearGradient(0,hz-30,0,hz+35);
+  haze.addColorStop(0,'rgba(255,255,255,0)');haze.addColorStop(0.5,'rgba(255,255,255,0.35)');haze.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=haze;g.fillRect(0,hz-30,w,65);
+  g.fillStyle='rgba(8,24,44,0.38)';g.fillRect(0,0,w,h);
+}
+paintBackground();
+let rsz;addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(paintBackground,200)});
+
+const WITH_REPLACEMENT=false,SORT_MS=1000,MIX_MS=1800,EJECT_MS=1300;
+const W=380,H=560,CX=190,CY=185,R=160,BR=14;
+const COLORS=['#e53935','#1e88e5','#43a047','#fdd835','#8e24aa','#fb8c00','#ec407a'];
+const CNAMES=['紅','藍','綠','黃','紫','橙','粉'];
+const colorOf=n=>COLORS[(n-1)%7];
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const dpr=Math.min(window.devicePixelRatio||1,3);
+cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+
+function randInt(n){const lim=Math.floor(4294967296/n)*n;const a=new Uint32Array(1);do{crypto.getRandomValues(a)}while(a[0]>=lim);return a[0]%n}
+function pick(pool,k){const a=pool.slice();for(let i=a.length-1;i>0;i--){const j=randInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,k)}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+let balls=[],fly=[],placed=[],air=false,frozen=false,busy=false,prev=new Set();
+function resetBalls(){
+  balls=[];
+  for(let n=1;n<=49;n++){
+    const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*(R-40);
+    balls.push({n,x:CX+Math.cos(a)*d,y:CY+Math.sin(a)*d,vx:0,vy:0});
+  }
+}
+resetBalls();
+
+function arrangeSorted(){
+  const list=balls.slice().sort((a,b)=>a.n-b.n),d=32;
+  list.forEach((b,i)=>{
+    const row=Math.floor(i/7),col=i%7;
+    b.x=CX+(col-3)*d;b.y=CY+(row-3)*d;
+    b.vx=0;b.vy=0;b.r=0;b.w=0;
+  });
+}
+
+
+let actx=null,airSrc=null,airGain=null,muted=false,lastClack=0;
+function initAudio(){if(actx)return;actx=new (window.AudioContext||window.webkitAudioContext)()}
+function tone(freq,dur,type,vol,delay,slide){
+  if(!actx||muted)return;
+  const t=actx.currentTime+(delay||0),o=actx.createOscillator(),g=actx.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(freq,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);
+  g.gain.setValueAtTime(vol||0.15,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+dur+0.02);
+}
+function startAir(){
+  if(!actx||muted||airSrc)return;
+  const len=actx.sampleRate*2,buf=actx.createBuffer(1,len,actx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  airSrc=actx.createBufferSource();airSrc.buffer=buf;airSrc.loop=true;
+  const f=actx.createBiquadFilter();f.type='bandpass';f.frequency.value=700;f.Q.value=0.7;
+  airGain=actx.createGain();airGain.gain.setValueAtTime(0.0001,actx.currentTime);
+  airGain.gain.exponentialRampToValueAtTime(0.18,actx.currentTime+0.4);
+  airSrc.connect(f);f.connect(airGain);airGain.connect(actx.destination);airSrc.start();
+}
+function stopAir(){
+  if(!airSrc)return;
+  const s=airSrc,g=airGain;airSrc=null;airGain=null;
+  g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+0.4);
+  s.stop(actx.currentTime+0.45);
+}
+function clack(){const n=performance.now();if(n-lastClack<40)return;lastClack=n;tone(900+Math.random()*900,0.04,'triangle',0.05)}
+function ding(i){tone(660+i*60,0.45,'sine',0.18);tone(1320+i*120,0.3,'sine',0.06);if(i===6)tone(1760,0.8,'sine',0.12,0.05)}
+function fanfare(){[523,659,784,1047].forEach((f,k)=>tone(f,0.5,'sine',0.14,k*0.12))}
+
+function step(dt){
+  if(frozen)return;
+  for(const b of balls){
+    b.vy+=1200*dt;
+    if(air){
+      const dxn=Math.abs(b.x-CX)/R;
+      if(b.y>CY-30&&dxn<0.8)b.vy-=3400*dt*(1-dxn*0.6);
+      b.vx+=(Math.random()-0.5)*900*dt;
+    }
+    b.vx*=1-0.3*dt;b.vy*=1-0.3*dt;
+    const sp=Math.hypot(b.vx,b.vy);
+    if(sp>900){b.vx*=900/sp;b.vy*=900/sp}
+   
+
+ b.x+=b.vx*dt;
+
+b.y+=b.vy*dt;
+
+b.w+=((b.vx-b.vy*0.3)/BR-b.w)*Math.min(1,6*dt);
+    if(air)b.w+=(Math.random()-0.5)*80*dt;
+    b.w=Math.max(-25,Math.min(25,b.w));
+    b.r+=b.w*dt;
+
+    const dx=b.x-CX,dy=b.y-CY,d=Math.hypot(dx,dy),lim=R-BR-4;
+    if(d>lim){
+      const nx=dx/d,ny=dy/d;
+      b.x=CX+nx*lim;b.y=CY+ny*lim;
+      const vn=b.vx*nx+b.vy*ny;
+      if(vn>0){b.vx-=1.7*vn*nx;b.vy-=1.7*vn*ny}
+    }
+  }
+  for(let i=0;i<balls.length;i++){
+    for(let j=i+1;j<balls.length;j++){
+      const a=balls[i],b=balls[j];
+      const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy,min=BR*2;
+      if(d2<min*min&&d2>0.0001){
+        const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,ov=(min-d)/2;
+        a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;
+        const rv=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+       
+ if(rv>0){if(air&&rv>300)clack();const imp=0.95*rv;a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny;a.w-=rv*0.02;b.w+=rv*0.02}
+      }
+    }
+  }
+}
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+
+function drawBall(n,x,y,rad,ring,rot){
+
+
+  ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fillStyle=colorOf(n);ctx.fill();
+  const hg=ctx.createRadialGradient(x-rad*0.4,y-rad*0.4,1,x,y,rad);
+  hg.addColorStop(0,'rgba(255,255,255,.55)');hg.addColorStop(.5,'rgba(255,255,255,0)');hg.addColorStop(1,'rgba(0,0,0,.25)');
+  ctx.fillStyle=hg;ctx.fill();
+  ctx.beginPath();ctx.arc(x,y,rad*0.62,0,Math.PI*2);ctx.fillStyle='#fff8ee';ctx.fill();
+  
+ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);
+  ctx.fillStyle='#222';ctx.font='bold '+Math.round(rad*0.8)+'px system-ui,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(n),0,1);
+  ctx.restore();
+
+
+  if(ring){ctx.beginPath();ctx.arc(x,y,rad+1,0,Math.PI*2);ctx.strokeStyle='#ffd98a';ctx.lineWidth=3;ctx.stroke()}
+}
+const SLOT_Y=480;
+const slotX=i=>48+i*46+(i===6?20:0);
+
+function draw(now){
+  ctx.clearRect(0,0,W,H);
+  const bg=ctx.createLinearGradient(0,330,0,545);bg.addColorStop(0,'#f7d774');bg.addColorStop(0.5,'#d4a017');bg.addColorStop(1,'#a87b0b');
+  rr(16,330,348,215,28);ctx.fillStyle=bg;ctx.fill();ctx.lineWidth=5;ctx.strokeStyle='#fff3c4';ctx.stroke();
+  rr(24,440,332,84,14);ctx.fillStyle='#2a0d10';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#6d4c0a';ctx.stroke();
+  ctx.fillStyle='#ffd98a';ctx.font='12px system-ui,sans-serif';ctx.textAlign='left';ctx.fillText('攪出號碼',34,456);
+ 
+ ctx.textAlign='right';ctx.fillText('特別號碼',350,456);
+
+  ctx.fillStyle='#4a2c0a';ctx.font='bold 15px system-ui,sans-serif';ctx.fillText('LUCKY DRAW',190,360);
+  for(let i=0;i<7;i++){ctx.beginPath();ctx.arc(slotX(i),SLOT_Y,BR+2,0,Math.PI*2);ctx.fillStyle='#ffffff14';ctx.fill()}
+  rr(CX-40,CY-R-16,80,22,10);ctx.fillStyle='#fff3c4';ctx.fill();ctx.strokeStyle='#b8860b';ctx.lineWidth=3;ctx.stroke();
+
+
+  ctx.beginPath();ctx.arc(CX,CY,R,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
+  if(air){
+    ctx.strokeStyle='rgba(255,255,255,0.35)';ctx.lineWidth=2;
+    for(let k=-2;k<=2;k++){for(let m=0;m<3;m++){
+      const off=((now/6+k*37+m*53)%90);
+      ctx.beginPath();ctx.moveTo(CX+k*28,CY+R-12-off);ctx.lineTo(CX+k*28,CY+R-32-off);ctx.stroke();
+    }}
+  }
+ 
+ for(const b of balls)drawBall(b.n,b.x,b.y,BR,prev.has(b.n),b.r);
+
+  ctx.beginPath();ctx.arc(CX,CY,R,0,Math.PI*2);ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=8;ctx.stroke();
+  ctx.beginPath();ctx.arc(CX,CY,R-14,Math.PI*1.1,Math.PI*1.38);ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=7;ctx.lineCap='round';ctx.stroke();ctx.lineCap='butt';
+  placed.forEach((n,i)=>{if(n)drawBall(n,slotX(i),SLOT_Y,BR,false)});
+  for(let i=fly.length-1;i>=0;i--){
+    const f=fly[i];let u=(now-f.t0)/f.dur;
+    if(u>=1){placed[f.i]=f.n;fly.splice(i,1);ding(f.i);continue}
+    u=u<0?0:u;const e=u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+    const cx=CX,cy=CY+R+20,x=(1-e)*(1-e)*f.x0+2*(1-e)*e*cx+e*e*f.tx,y=(1-e)*(1-e)*f.y0+2*(1-e)*e*cy+e*e*f.ty;
+    drawBall(f.n,x,y,BR,false,f.r0*(1-e));
+  }
+}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.033,(now-last)/1000);last=now;
+  const sub=Math.max(1,Math.ceil(dt/(1/180)));
+  for(let s=0;s<sub;s++)step(dt/sub);
+  draw(now);requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+const btn=document.getElementById('go'),statusEl=document.getElementById('status'),resultEl=document.getElementById('result');
+function chip(n,extra){const s=document.createElement('span');s.className='chip'+(extra?' extra':'');s.style.setProperty('--c',colorOf(n));s.textContent=n;return s}
+function showResult(picks){
+  resultEl.hidden=false;resultEl.innerHTML='';
+  const h=document.createElement('h2');h.textContent='我的幸運號';resultEl.appendChild(h);
+  const l1=document.createElement('div');l1.className='small';l1.textContent='攪出次序';resultEl.appendChild(l1);
+  const r1=document.createElement('div');picks.forEach((n,i)=>r1.appendChild(chip(n,i===6)));resultEl.appendChild(r1);
+  const l2=document.createElement('div');l2.className='small';l2.style.marginTop='8px';l2.textContent='攪出號碼由小到大 + 特別號碼';resultEl.appendChild(l2);
+  const r2=document.createElement('div');picks.slice(0,6).sort((a,b)=>a-b).forEach(n=>r2.appendChild(chip(n,false)));r2.appendChild(chip(picks[6],true));resultEl.appendChild(r2);
+}
+
+
+btn.addEventListener('click',async()=>{
+  if(busy)return;
+  initAudio();if(actx&&actx.state==='suspended')actx.resume();
+  busy=true;btn.disabled=true;resultEl.hidden=true;fly=[];placed=[];resetBalls();
+  const avoid=document.getElementById('avoid').checked;
+  const pool=[];
+
+for(let n=1;n<=49;n++){if(!(avoid&&prev.has(n)))pool.push(n)}
+  
+const picks=WITH_REPLACEMENT?Array.from({length:7},()=>pool[randInt(pool.length)]):pick(pool,7);
+  
+for(let i=0;i<7;i++){
+    if(i===0){
+      arrangeSorted();frozen=true;
+      statusEl.textContent='49 粒波順序排好…';
+      await sleep(SORT_MS);
+    }
+    frozen=false;air=true;startAir();
+    statusEl.textContent=i===0?'氣流攪緊波…':'氣流再次吹散…';
+    await sleep(MIX_MS);
+    const n=picks[i],idx=balls.findIndex(b=>b.n===n),b=balls.splice(idx,1)[0];
+    if(WITH_REPLACEMENT)balls.push({n,x:CX,y:CY-R+30,vx:0,vy:0,r:0,w:0});
+    fly.push({n,x0:b.x,y0:b.y,tx:slotX(i),ty:SLOT_Y,t0:performance.now(),dur:1100,i,r0:b.r%(Math.PI*2)});
+    tone(320,0.18,'sine',0.2,0,500);
+    statusEl.textContent=i<6?('第 '+(i+1)+' 粒：'+n):('特別號碼：'+n);
+    air=false;stopAir();
+    balls.forEach((x)=>{x.vx=0;x.vy=0;x.w=0});
+    frozen=true;
+    await sleep(EJECT_MS);
+  }
+  frozen=false;
+  await sleep(400);
+
+
+  statusEl.textContent='攪珠完成！';showResult(picks);fanfare();busy=false;btn.disabled=false;
+});
+
+const prevEl=document.getElementById('prev'),anaEl=document.getElementById('analysis');
+function analyse(){
+  const nums=(prevEl.value.match(/d+/g)||[]).map(Number);
+  prev=new Set();anaEl.className='msg';
+  if(!nums.length){anaEl.textContent='';return}
+  if(nums.length!==7){anaEl.className='msg err';anaEl.textContent='需要 7 個號碼（6 個攪出號碼 + 1 個特別號碼），而家有 '+nums.length+' 個。';return}
+  if(nums.some(n=>n<1||n>49)){anaEl.className='msg err';anaEl.textContent='號碼必須喺 1 至 49 之間。';return}
+  if(new Set(nums).size!==7){anaEl.className='msg err';anaEl.textContent='有重複號碼，請檢查。';return}
+  prev=new Set(nums);
+  const main=nums.slice(0,6),sorted=main.slice().sort((a,b)=>a-b);
+  const sum=main.reduce((a,b)=>a+b,0),odd=main.filter(n=>n%2).length,small=main.filter(n=>n<=24).length;
+  let cons=0;for(let i=1;i<6;i++){if(sorted[i]-sorted[i-1]===1)cons++}
+  const cc=Array(7).fill(0);main.forEach(n=>cc[(n-1)%7]++);
+  const colorText=cc.map((c,i)=>c?CNAMES[i]+c:'').filter(Boolean).join(' ');
+  anaEl.innerHTML='攪出號碼：'+sorted.join(' ')+'　特別號碼：'+nums[6]+'<br>總和 '+sum+'｜單 '+odd+'・雙 '+(6-odd)+'｜細(1–24) '+small+'・大(25–49) '+(6-small)+'｜連號 '+cons+' 對<br>顏色分佈：'+colorText+'<br><span class="small">桶入面已用金圈標出上期號碼。以上只係描述，唔代表下一期會點開。</span>';
+}
+prevEl.addEventListener('input',analyse);
+document.getElementById('demo').addEventListener('click',()=>{prevEl.value='15 23 25 28 39 40 29';analyse()});
+document.getElementById('mute').addEventListener('click',e=>{muted=!muted;if(muted)stopAir();e.target.textContent=muted?'🔇 聲效：關':'🔊 聲效：開'});
+</script>
+</body></html>
